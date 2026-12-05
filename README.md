@@ -1,84 +1,129 @@
 # Grateful Forum
 
-Mobile-first gratitude journal MVP built with Next.js App Router and Supabase.
+Grateful Forum is a mobile-first gratitude community. People can write daily entries, browse a public feed, share with their name or anonymously, and keep private writing in their journal. Account-backed history, profiles, moderation, reactions, saved posts, calendar views, and rewards support the habit without making public sharing mandatory.
 
-## Setup
+Built with Next.js App Router, React, TypeScript, Tailwind CSS, Supabase, and Cloudflare R2. The interface ships in Vietnamese and English (`vi` / `en`).
+
+## Quick start
+
+Requirements: Node.js 20+ and npm. A Supabase project is required for authenticated development; R2 is required to upload media.
 
 ```bash
 npm install
 cp .env.example .env.local
+# Fill the values below, then:
 npm run dev
 ```
 
-Set the Supabase and Cloudflare R2 values in `.env.local` and separately in each deployment environment (Preview / Production). Restart the local server or redeploy after changing environment variables. Local `.env` files do not configure the deployed server. Never commit credentials or prefix R2 keys with `NEXT_PUBLIC_`.
+Open [http://localhost:3000/vi](http://localhost:3000/vi) or [http://localhost:3000/en](http://localhost:3000/en). Local `.env` files do not configure Preview or Production; set the same values in each deployment environment and restart or redeploy after changes.
+
+## Configuration
+
+Copy `.env.example`. Keep server secrets out of `NEXT_PUBLIC_*` variables and never commit `.env.local`.
+
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase browser key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only key for the media migration; never expose it to the browser |
+| `NEXT_PUBLIC_SITE_URL` | Canonical site origin for share images; Vercel’s production domain is used when omitted |
+| `R2_ENDPOINT` | Cloudflare R2 S3 endpoint, including a jurisdiction suffix when applicable |
+| `R2_ACCESS_KEY_ID` | R2 Account API token access key |
+| `R2_SECRET_ACCESS_KEY` | R2 Account API token secret |
+| `R2_BUCKET_NAME` | R2 bucket name |
+| `R2_PUBLIC_URL` | HTTPS bucket Custom Domain (or `r2.dev` during development only) |
 
 ## Cloudflare R2 media
 
-New photo uploads and public/anonymous handwriting previews use R2's S3-compatible API. The Next.js app can stay on its current host; no Worker or database migration is required. Existing Cloudinary URLs remain readable and continue using Cloudinary bandwidth until those assets are copied and their stored URLs updated.
+New photo uploads and public/anonymous handwriting previews use R2’s S3-compatible API through the authenticated Next.js server. No Worker, bucket CORS rule, or database migration is required. Existing Cloudinary URLs remain readable until migrated.
 
-1. Create an R2 bucket with the default jurisdiction (or copy the matching jurisdiction endpoint).
-2. In R2 **Manage API Tokens**, create an **Account API token** with **Object Read & Write**, scoped to that bucket. Save its **Access Key ID** and **Secret Access Key**; these are S3 credentials, not a Cloudflare bearer token.
-3. Under bucket **Settings → Custom Domains**, connect a media domain such as `media.example.com`. Wait for **Active**. This exposes objects publicly, as with the previous Cloudinary delivery URLs. Keep private files outside this bucket. The `r2.dev` Public Development URL is rate-limited and intended for development only.
-4. Configure the five server environment variables below, then redeploy. No bucket CORS rule is required: uploads go through the authenticated Next.js server.
+1. Create an R2 bucket with the default jurisdiction, or use its matching endpoint.
+2. In **Manage API Tokens**, create an Account API token with **Object Read & Write**, scoped to this bucket. Save its Access Key ID and Secret Access Key; these are S3 credentials, not a Cloudflare bearer token.
+3. Under **Bucket → Settings → Custom Domains**, connect a media domain such as `media.example.com` and wait for **Active**. Public objects are then reachable without login. Keep private files outside this bucket. The `r2.dev` Public Development URL is rate-limited and for development only.
+4. Set the five `R2_*` variables and redeploy.
 
-| Variable | Value |
-| --- | --- |
-| `R2_ENDPOINT` | S3 API endpoint from R2, e.g. `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`; jurisdiction suffix if applicable |
-| `R2_ACCESS_KEY_ID` | Access Key ID from the R2 token |
-| `R2_SECRET_ACCESS_KEY` | Secret Access Key from the R2 token |
-| `R2_BUCKET_NAME` | Exact bucket name, e.g. `grateful-media` |
-| `R2_PUBLIC_URL` | HTTPS bucket Custom Domain, e.g. `https://media.example.com`; no bucket name or object path |
+Uploads retain the 5 MB limit and supported image types. Object names use generated UUIDs and MIME-derived extensions. Uploads time out after 20 seconds. `media_unavailable` (503) means missing or invalid R2 configuration; `media_upload_failed` (502) means storage or network failure. Private handwritten entries do not upload previews; failed public saves retain writing on the device.
 
-`CLOUDINARY_*` variables are no longer used for new uploads. Keep the old Cloudinary account/assets available for existing entry URLs. R2 has storage and request charges, with no egress bandwidth charge; see [R2 pricing](https://developers.cloudflare.com/r2/pricing/).
+After deployment, save a public handwritten entry and a photo entry. Confirm both URLs use the media domain and load without login. Confirm private handwriting saves without uploading a preview. `next/image` optimizes R2 images at quality 75; the configured HTTPS `R2_PUBLIC_URL` and `res.cloudinary.com` are the allowed optimized origins. R2 objects remain original bytes.
 
-Uploads retain the 5 MB limit and supported image types; object names use generated UUIDs and MIME-derived extensions. Uploads time out after 20 seconds. `media_unavailable` (HTTP 503) means missing/invalid R2 configuration; server logs list only the affected variable names. `media_upload_failed` (HTTP 502) covers storage/network failures. Private handwritten entries do not upload a preview; failed public saves retain the writing on the device.
+### Migrate existing Cloudinary media
 
-After deploying, save a public handwritten entry and a photo entry. Confirm their image URLs use your media domain and load without login, then confirm private handwriting still saves without uploading a preview.
-
-Journal photos use `next/image` at quality 75 with layout-specific sizes and lazy loading. The exact `R2_PUBLIC_URL` HTTPS hostname and `res.cloudinary.com` are allowed; changing the R2 origin requires a rebuild. Only that public origin is exposed to the client, never S3 credentials. Local `blob:` previews and legacy hosts outside this list use native images. Optimizer failures try the original once, then show a localized error. The full-image dialog loads the original only while open; native fallbacks and animated GIF delivery can also fetch original bytes for the preview. R2 objects remain byte-for-byte originals; resized display images are cached by Next.js outside the bucket.
-
-### Move existing Cloudinary media
-
-Configure the five R2 variables plus `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` for the database to migrate. Run locally from the repository root; do not expose the service role key to the browser. Cloudinary credentials are not needed for publicly readable images.
+Set all five R2 variables plus `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Run from the repository root; the service role key is server-only.
 
 ```bash
-# Read-only inventory; reports entries and image references without uploading.
+# Read-only inventory
 npm run migrate:media
 
-# Copy and verify images, then update stored URLs.
+# Copy, verify SHA-256, then update stored URLs
 npm run migrate:media -- --apply
 ```
 
-The migration handles `entries.image_url` and `entries.handwriting_preview_url` pointing at `https://res.cloudinary.com/`, including deleted/hidden entries. It uses keyset pages, copies each shared URL once per run, verifies the public R2 download against the original SHA-256, and updates only if the old URL is still unchanged. External image hosts and private handwriting data are untouched. A failure stops the run; original URLs remain for unfinished references, completed updates stay valid, and rerunning processes remaining Cloudinary URLs. An upload whose verification or database update fails can leave an unused R2 object; no source object is deleted.
+The migration handles `entries.image_url` and `entries.handwriting_preview_url` containing `https://res.cloudinary.com/`, including hidden/deleted entries. It uses keyset pages, copies each shared URL once per run, verifies the public R2 download, and updates only when the old URL is unchanged. External hosts and private handwriting data are untouched. A failed run leaves source URLs intact; reruns process remaining references. An upload can leave an unused R2 object when verification or the database update fails.
 
-After migration, rerun the inventory and confirm zero references, then check old photo/handwritten entries in the deployed app. Keep Cloudinary assets until that verification is complete. This migrates referenced journal assets, not unreferenced files in the Cloudinary account or assets served through custom Cloudinary domains.
+Rerun the inventory until there are zero Cloudinary references, then check old photo and handwritten entries in the deployed app before retiring Cloudinary assets. Unreferenced Cloudinary files are not migrated.
 
-## Scripts
+## Supabase and Google sign-in
 
-```bash
-npm run lint
-npm run typecheck
-npm run build
-```
-
-## Supabase
-
-Database migrations live in `supabase/migrations`.
-
-Apply them with your Supabase workflow, for example:
+Database migrations live in [`supabase/migrations`](supabase/migrations). Apply them with your Supabase workflow before deploying schema-dependent code:
 
 ```bash
 supabase db push
 ```
 
-Admins are granted by inserting the user id into `public.admin_roles`.
+Grant admin access by inserting a user ID into `public.admin_roles`.
 
-## Google sign-in
+To enable Google OAuth:
 
-1. Create a **Web application** OAuth client in Google Cloud. Configure its consent screen and test users while the app is in testing.
-2. Add the callback URL shown in **Supabase → Authentication → Sign In / Providers → Google** to Google's authorized redirect URIs (usually `https://<project-ref>.supabase.co/auth/v1/callback`).
-3. Enable Google in Supabase; save the Google client ID and client secret there. Never expose the secret in `NEXT_PUBLIC_*` variables.
-4. In **Supabase → Authentication → URL Configuration**, set the production Site URL and allow each app callback URL, including `http://localhost:3000/auth/callback` and `https://<your-domain>/auth/callback`. Add preview callbacks only for trusted deployments.
-5. Open `/vi/auth` or `/en/auth`, choose Google, finish consent. Verify the requested return page, session after reload, guest data migration, cancellation, and provider-disabled errors.
+1. Create a **Web application** OAuth client in Google Cloud. Configure the consent screen and test users while the app is in testing.
+2. Add the callback shown in **Supabase → Authentication → Sign In / Providers → Google** to Google’s authorized redirect URIs (usually `https://<project-ref>.supabase.co/auth/v1/callback`).
+3. Enable Google in Supabase and store the client ID and secret there. Never expose the secret in `NEXT_PUBLIC_*`.
+4. In **Supabase → Authentication → URL Configuration**, set the production Site URL and allow `http://localhost:3000/auth/callback` plus `https://<your-domain>/auth/callback`. Add preview callbacks only for trusted deployments.
+5. Test `/vi/auth` and `/en/auth`: consent, return-page routing, reload session, guest-data migration, cancellation, and provider-disabled errors.
 
-The app reuses the existing Supabase environment variables and PKCE session callback. No additional package or database migration is required.
+The app uses Supabase PKCE callbacks and existing environment variables; no extra package or migration is needed.
+
+## Scripts
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the Next.js development server |
+| `npm run lint` | Run ESLint |
+| `npm run typecheck` | Run TypeScript without emitting files |
+| `npm run test:logic` | Run deterministic logic, auth, navigation, catalog, and data tests |
+| `npm run build` | Create a production build |
+| `npm run migrate:media` | Inventory Cloudinary references |
+| `npm run migrate:media -- --apply` | Copy and update Cloudinary references in R2 |
+
+## Deployment and verification
+
+Deploy the Next.js app to Vercel or another Node-compatible host. Configure every environment variable separately for Preview and Production. Apply Supabase migrations first, then deploy the app. Set `NEXT_PUBLIC_SITE_URL` to the public origin when it differs from the host default, and add that origin to Supabase Auth URL allowlists.
+
+Before handoff, run:
+
+```bash
+npm run test:logic
+npm run typecheck
+npm run lint
+npm run build
+```
+
+For a production smoke check, verify both locales, Google sign-in and sign-out, guest preview, authenticated writing, public/anonymous/private visibility, photo and handwriting uploads, profile/calendar/rewards pages, moderation/report flows, and a reload after session changes. Check R2 URLs without login and confirm private entries do not expose media.
+
+## Contributing
+
+1. Create a focused branch using an allowed prefix (`feature/`, `bugfix/`, `docs/`, `refactor/`, `test/`, `chore/`, or `hotfix/`).
+2. Keep changes small and preserve the `vi`/`en` message catalog parity for UI copy.
+3. Update migrations and documentation when behavior or configuration changes.
+4. Run the four validation commands above before opening a pull request.
+5. Include the user-facing behavior, migration/configuration requirements, and validation results in the PR description.
+
+Do not commit credentials, service-role keys, R2 secrets, or temporary test fixtures.
+
+## Project map
+
+- `app/[locale]` — localized pages for feed, writing, profiles, calendar, rewards, auth, and moderation
+- `lib/` — Supabase access, auth, entry/feed/profile services, media, moderation, and domain logic
+- `messages/` — Vietnamese and English catalogs
+- `supabase/migrations/` — database schema and policy changes
+- `tests/` — executable logic and navigation checks
+- `docs/` — API and operational notes
