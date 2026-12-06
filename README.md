@@ -1,8 +1,28 @@
 # Grateful Forum
 
-Grateful Forum is a mobile-first gratitude community. People can write daily entries, browse a public feed, share with their name or anonymously, and keep private writing in their journal. Account-backed history, profiles, moderation, reactions, saved posts, calendar views, and rewards support the habit without making public sharing mandatory.
+[![Live site](https://img.shields.io/badge/live-grateful.forum-7c5c3b?style=flat-square&logo=googlechrome&logoColor=white)](https://grateful.forum)
+[![Next.js](https://img.shields.io/badge/Next.js-16.3.3-111111?style=flat-square&logo=nextdotjs&logoColor=white)](https://nextjs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.9.3-3178c6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Supabase](https://img.shields.io/badge/Supabase-auth%20%26%20data-3ecf8e?style=flat-square&logo=supabase&logoColor=111111)](https://supabase.com/)
+[![Cloudflare R2](https://img.shields.io/badge/Cloudflare-R2-f38020?style=flat-square&logo=cloudflare&logoColor=white)](https://developers.cloudflare.com/r2/)
 
-Built with Next.js App Router, React, TypeScript, Tailwind CSS, Supabase, and Cloudflare R2. The interface ships in Vietnamese and English (`vi` / `en`).
+A mobile-first gratitude community for daily writing, thoughtful sharing, and private journaling. Run it locally with the [Quick start](#quick-start).
+
+**Verified features**
+
+- Public, anonymous, and private entries with photo and handwriting support
+- Authenticated profiles, reactions, saved posts, calendar history, and rewards
+- Moderation and reporting flows for shared entries
+- Vietnamese and English routes (`vi` / `en`)
+
+Built with Next.js App Router, React, TypeScript, Tailwind CSS, Supabase, and Cloudflare R2.
+
+## Links
+
+- [Repository](https://github.com/tanlucdev/grateful-forum)
+- [Quick start](#quick-start)
+- [Configuration](#configuration)
+- [Scripts](#scripts)
 
 ## Quick start
 
